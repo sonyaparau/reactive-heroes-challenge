@@ -1,10 +1,12 @@
 package org.reactive.heroes;
 
+import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -27,17 +29,14 @@ public class SuperheroResource {
     @POST
     public Uni<Superhero> create(final Superhero hero) {
         return Uni.createFrom().item(() -> {
+                    Log.info("Creating Superhero and thread name: " + Thread.currentThread().getName());
 
-            try {
-                Thread.sleep(3000);
-            } catch (final InterruptedException exception) {
-                throw new RuntimeException(exception);
-            }
+                    hero.setSecretHash(PowerHasher.hash(hero));
 
-            hero.setSecretHash(PowerHasher.hash(hero));
-
-            store.put(hero.getId(), hero);
-            return hero;
-        });
+                    store.put(hero.getId(), hero);
+                    return hero;
+                })
+                .onItem().delayIt().by(Duration.ofSeconds(3))
+                .invoke(h-> store.put(h.getId(), h));
     }
 }
